@@ -296,42 +296,58 @@
         <h2>Settings</h2>
         
         <div class="setting-group">
-            <label for="mediaDirectory">Media Directory Base Path:</label>
-            <input type="text" id="mediaDirectory" placeholder="https://github.com/user/repo/releases/download/TAG/">
+            <label>Media Folder (recommended):</label>
+            <div class="folder-buttons">
+                <button type="button" class="btn btn-primary" id="chooseFolderBtn">Choose media folder…</button>
+                <button type="button" class="btn btn-secondary" id="rescanFolderBtn">Rescan</button>
+                <button type="button" class="btn btn-secondary" id="forgetFolderBtn">Forget</button>
+            </div>
+            <div id="folderStatus">No folder chosen</div>
             <small>
-                <strong>Recommended:</strong> GitHub Releases base path (ends with /)<br>
-                Example: https://github.com/user/repo/releases/download/studio-display/<br>
-                <strong>Local files:</strong> Use file:// format (file:///C:/Users/name/Videos/)<br>
-                <strong>⚠️ SharePoint/OneDrive NOT supported</strong> (CORS blocked)<br>
-                See HOSTING_GUIDE.md for setup instructions
+                Pick the shared media folder: a mapped drive or <code>\\server\share</code> on Windows,
+                or the connected share under Locations on a Mac.<br>
+                Files are matched by their leading number, so descriptive names work:
+                <code>01.Taller.png</code> → key 1, <code>03-intro.mp4</code> → key c.<br>
+                Add, rename or remove files any time; the folder is re-read automatically when a key finds nothing.<br>
+                <strong>Chrome or Edge only.</strong> If the share disconnects, reconnect it, then click Rescan.<br>
+                When a folder is chosen, the Base URL below is ignored.
+            </small>
+        </div>
+
+        <div class="setting-group">
+            <label for="mediaDirectory">Media Base URL (fallback, used only when no folder is chosen):</label>
+            <input type="text" id="mediaDirectory" placeholder="https://podcast.uiowa.edu/com/osa/studiodisplay-media/">
+            <small>
+                Web address of the media folder, ending with /.<br>
+                <strong>With a URL, numbered files must be named exactly</strong> <code>01.png</code>, <code>02.mp4</code>, …
+                (no descriptive names), because a web server can't list its files.<br>
+                <strong>⚠️ SharePoint/OneDrive NOT supported</strong> (CORS blocked)
             </small>
         </div>
 
         <div class="setting-group">
             <label for="loopVideoName">Loop Video Filename:</label>
-            <input type="text" id="loopVideoName" placeholder="background.mp4">
+            <input type="text" id="loopVideoName" list="loopVideoOptions" placeholder="SCP-Motion-Graphic-2025.mp4">
+            <datalist id="loopVideoOptions"></datalist>
             <small>
-                <strong>Enter just the filename</strong> (will be appended to base path above)<br>
-                Example: background.mp4 or Motion%20Graphic.mp4<br>
-                This approach allows numbered videos (01-26) and images (01-10) to work<br>
-                <strong>Advanced:</strong> Leave empty and put full URL in directory field (numbered files won't work)
+                <strong>Just the filename</strong>, found in the media folder (or appended to the Base URL).<br>
+                With a folder chosen, click the field to pick from the videos in it.
             </small>
         </div>
-        
+
         <div class="setting-group">
             <small style="color: #aaa; line-height: 1.5;">
-                <strong>Numbered files:</strong> Upload files to your hosting location (e.g., same GitHub Release as your loop video).<br>
                 <strong>Number keys (1-9,0):</strong> Display images 01-10 (formats: .png, .jpg, .jpeg, .gif, .webp)<br>
                 <strong>Letter keys (a-z):</strong> Play videos 01-26 (formats: .mp4, .mov, .avi, .webm)<br>
                 <strong>Shift+letter (A-Z):</strong> Display HTML pages 01-26 from HTML Pages Base URL<br>
                 <strong>Semicolon (;):</strong> Return to loop video<br>
                 <strong>Numpad keys 1-8:</strong> Play sounds over current media (formats: .mp3, .wav, .m4a)<br>
-                <strong>File naming (GitHub Releases):</strong> Use any descriptive name starting with the number:<br>
-                • Videos: 01-intro.mp4, 02-sermon-clip.mov<br>
-                • Images: 03-announcement.png, 04-worship-lyrics.jpg<br>
+                <strong>File naming (media folder):</strong> Start with the two-digit number, then anything:<br>
+                • Images: 01.Taller.png, 02-announcement.jpg<br>
+                • Videos: 01-intro.mp4, 02.clip.mov<br>
                 • Sounds: 05-applause.mp3, 06-ding.m4a<br>
-                <strong>HTML pages:</strong> Commit to repo html/ folder, name exactly 01.html, 02.html, etc.<br>
-                <strong>⚠️ HTML files in GitHub Releases will download, not display.</strong>
+                Images and videos have separate numbering (key 1 = image 01, key a = video 01).<br>
+                <strong>HTML pages:</strong> Commit to the project's html/ folder, named exactly 01.html, 02.html, etc.
             </small>
         </div>
         
@@ -339,8 +355,7 @@
             <label for="htmlPagesBaseUrl">HTML Pages Base URL (Shift+A–Z, numbered 01–26):</label>
             <input type="text" id="htmlPagesBaseUrl" placeholder="./html/">
             <small>
-                <strong>⚠️ GitHub Releases do NOT work for HTML files</strong> — browsers download them instead of displaying them.<br>
-                <strong>Recommended:</strong> Commit HTML files to your repo's <code>html/</code> folder. They'll be served by GitHub Pages at the same origin.<br>
+                <strong>Recommended:</strong> Commit HTML files to the project's <code>html/</code> folder. They're served by GitLab Pages alongside this player.<br>
                 • Name files exactly: <code>01.html</code>, <code>02.html</code>, … <code>26.html</code><br>
                 • Press <strong>Shift+A</strong> → <code>01.html</code>, <strong>Shift+B</strong> → <code>02.html</code>, etc.<br>
                 • Leave as <code>./html/</code> if your files are in the <code>html/</code> subfolder of this repo.<br>
@@ -448,6 +463,16 @@
                 this.githubFilesCache = null;
                 this.githubReleaseInfo = null;
                 this.mediaRequestId = 0; // Incremented on each media request to cancel stale callbacks
+
+                // Local media folder (see "Local media folder" section)
+                this.mediaFolder = null;        // FileSystemDirectoryHandle
+                this.folderUnavailable = false; // true while the folder can't be read (share offline, no permission)
+                this.folderFiles = null;        // [{name, handle}] from the last scan
+                this.folderReadyPromise = null; // shared in-flight permission/scan attempt
+                this.mainObjectUrl = null;      // blob: URL of the current main video/image
+                this.mediaStarted = false;      // true once any video/image has been shown
+                this.statusTimeout = null;
+                this.persistentStatus = '';
                 
                 console.log('About to initialize...');
                 this.init();
@@ -460,6 +485,7 @@
                     console.log('Settings loaded');
                     
                     this.setupEventListeners();
+                    this.setupFolderControls();
                     console.log('Event listeners set up');
 
                     this.updateTimerDisplay();
@@ -470,14 +496,24 @@
                     this.startFlashing();
                     console.log('Initial state: 00:00 flashing red');
 
-                    // Auto-start loop video if configured
-                    // Allow SharePoint URLs without loopVideoName (full URL in directory field)
-                    if (this.settings.mediaDirectory && (this.settings.loopVideoName || this.settings.mediaDirectory.startsWith('http'))) {
-                        console.log('Auto-starting loop video...');
-                        this.playLoopVideo();
-                    } else {
-                        this.showStatus('Configure video settings (F1) to auto-start loop video');
-                    }
+                    // Auto-start loop video if configured. A remembered media folder takes
+                    // priority; if it still needs permission, restoreMediaFolder() starts the
+                    // loop after the first click or key press.
+                    this.restoreMediaFolder().then(folderReady => {
+                        if (this.mediaFolder) {
+                            if (folderReady && this.settings.loopVideoName) {
+                                console.log('Auto-starting loop video from media folder...');
+                                this.playLoopVideo();
+                            } else if (folderReady) {
+                                this.showStatus('Choose a loop video in Settings (F1)');
+                            }
+                        } else if (this.settings.mediaDirectory && (this.settings.loopVideoName || this.settings.mediaDirectory.startsWith('http'))) {
+                            console.log('Auto-starting loop video...');
+                            this.playLoopVideo();
+                        } else {
+                            this.showStatus('Choose a media folder in Settings (F1) to start');
+                        }
+                    });
                     
                     console.log('Initialization complete');
                 } catch (error) {
@@ -784,6 +820,310 @@
                 });
             }
             
+            // ===== Local media folder (File System Access API, Chrome/Edge) =====
+            //
+            // The chosen folder's handle is stored in IndexedDB so it survives reloads.
+            // Browsers re-ask for read permission each session unless the user chose
+            // "Allow on every visit"; requestPermission() needs a click or key press,
+            // so restoreMediaFolder() waits for the first one.
+
+            idbRequest(mode, fn) {
+                return new Promise((resolve, reject) => {
+                    const open = indexedDB.open('studiodisplay', 1);
+                    open.onupgradeneeded = () => open.result.createObjectStore('handles');
+                    open.onerror = () => reject(open.error);
+                    open.onsuccess = () => {
+                        const db = open.result;
+                        try {
+                            const tx = db.transaction('handles', mode);
+                            const req = fn(tx.objectStore('handles'));
+                            tx.oncomplete = () => { db.close(); resolve(req.result); };
+                            tx.onerror = () => { db.close(); reject(tx.error); };
+                        } catch (e) {
+                            db.close();
+                            reject(e);
+                        }
+                    };
+                });
+            }
+
+            async saveFolderHandle(handle) {
+                return this.idbRequest('readwrite', store =>
+                    handle ? store.put(handle, 'mediaFolder') : store.delete('mediaFolder'));
+            }
+
+            async loadFolderHandle() {
+                return this.idbRequest('readonly', store => store.get('mediaFolder'));
+            }
+
+            setupFolderControls() {
+                document.getElementById('chooseFolderBtn').addEventListener('click', () => this.chooseMediaFolder());
+                document.getElementById('rescanFolderBtn').addEventListener('click', async () => {
+                    if (!this.mediaFolder) {
+                        this.setFolderStatus('No folder chosen', true);
+                        return;
+                    }
+                    if (await this.ensureFolderReady(true)) {
+                        this.showStatus(`Media folder rescanned: ${this.folderFiles.length} files`);
+                    }
+                });
+                document.getElementById('forgetFolderBtn').addEventListener('click', async () => {
+                    this.mediaFolder = null;
+                    this.folderFiles = null;
+                    this.folderReadyPromise = null;
+                    try { await this.saveFolderHandle(null); } catch (e) { console.error(e); }
+                    this.updateLoopVideoOptions();
+                    this.setFolderStatus('No folder chosen');
+                    this.clearPersistentStatus();
+                    this.showStatus('Media folder forgotten; using Base URL');
+                });
+            }
+
+            setFolderStatus(text, isError = false) {
+                const el = document.getElementById('folderStatus');
+                el.textContent = text;
+                el.classList.toggle('error', isError);
+            }
+
+            async chooseMediaFolder() {
+                if (!window.showDirectoryPicker) {
+                    this.setFolderStatus('This browser can\'t open folders. Use Chrome or Edge.', true);
+                    return;
+                }
+                let handle;
+                try {
+                    handle = await window.showDirectoryPicker({ id: 'studiodisplay-media', mode: 'read' });
+                } catch (e) {
+                    if (e.name !== 'AbortError') { // AbortError = user cancelled
+                        console.error('Folder picker failed:', e);
+                        this.setFolderStatus(`Could not open folder: ${e.message}`, true);
+                    }
+                    return;
+                }
+                this.mediaFolder = handle;
+                this.folderFiles = null;
+                try {
+                    await this.saveFolderHandle(handle);
+                } catch (e) {
+                    console.error('Could not remember folder:', e);
+                }
+                if (await this.ensureFolderReady(true)) {
+                    // Pre-fill the loop video when the field is empty and the folder holds
+                    // exactly one video without a number prefix.
+                    const loopField = document.getElementById('loopVideoName');
+                    const candidates = this.folderFiles.filter(f =>
+                        /\.(mp4|mov|webm|m4v)$/i.test(f.name) && !/^\d/.test(f.name));
+                    if (!loopField.value.trim() && candidates.length === 1) {
+                        loopField.value = candidates[0].name;
+                    }
+                }
+            }
+
+            /**
+             * On page load: restore the remembered folder. If the browser still has
+             * read permission, scan straight away; otherwise wait for the first click
+             * or key press (required by the browser) and ask then.
+             */
+            async restoreMediaFolder() {
+                if (!window.showDirectoryPicker) return false;
+                let handle;
+                try {
+                    handle = await this.loadFolderHandle();
+                } catch (e) {
+                    console.error('Could not read remembered folder:', e);
+                    return false;
+                }
+                if (!handle) return false;
+                this.mediaFolder = handle;
+
+                if (await handle.queryPermission({ mode: 'read' }) === 'granted') {
+                    return this.ensureFolderReady();
+                }
+
+                this.setFolderStatus(`"${handle.name}" — waiting for permission`);
+                this.showStatus(`Click or press any key to allow access to media folder "${handle.name}"`, true);
+                const onFirstGesture = async (e) => {
+                    // Let clicks inside the settings panel (e.g. Choose/Forget) act on their own.
+                    if (e.type === 'pointerdown' && this.settingsPanel.contains(e.target)) return;
+                    document.removeEventListener('pointerdown', onFirstGesture, true);
+                    document.removeEventListener('keydown', onFirstGesture, true);
+                    if (this.mediaFolder !== handle) return; // folder was changed meanwhile
+                    const startId = this.mediaRequestId;
+                    if (await this.ensureFolderReady()) {
+                        // Start the loop unless that key press already started something.
+                        if (this.mediaRequestId === startId && !this.mediaStarted) {
+                            this.playLoopVideo();
+                        }
+                    }
+                };
+                document.addEventListener('pointerdown', onFirstGesture, true);
+                document.addEventListener('keydown', onFirstGesture, true);
+                return false;
+            }
+
+            /**
+             * Make sure the folder is readable and its file list is loaded.
+             * Shares one in-flight attempt so simultaneous callers get one permission prompt.
+             */
+            ensureFolderReady(forceRescan = false) {
+                if (!this.mediaFolder) return Promise.resolve(false);
+                if (forceRescan) this.folderReadyPromise = null;
+                if (!this.folderReadyPromise) {
+                    const attempt = this.prepareFolder(forceRescan).then(ok => {
+                        if (!ok && this.folderReadyPromise === attempt) this.folderReadyPromise = null; // allow retry later
+                        return ok;
+                    });
+                    this.folderReadyPromise = attempt;
+                }
+                return this.folderReadyPromise;
+            }
+
+            async prepareFolder(forceRescan) {
+                const handle = this.mediaFolder;
+                try {
+                    let perm = await handle.queryPermission({ mode: 'read' });
+                    if (perm !== 'granted') {
+                        perm = await handle.requestPermission({ mode: 'read' });
+                    }
+                    if (perm !== 'granted') {
+                        this.folderUnavailable = true;
+                        this.setFolderStatus(`"${handle.name}" — access not allowed. Click Choose media folder to try again.`, true);
+                        this.showStatus('Media folder access was not allowed', true);
+                        return false;
+                    }
+                } catch (e) {
+                    // Usually "user activation is required": no click/key press yet.
+                    console.warn('Folder permission request failed:', e);
+                    this.folderUnavailable = true;
+                    this.showStatus(`Click or press any key to allow access to media folder "${handle.name}"`, true);
+                    return false;
+                }
+                if (this.folderFiles && !forceRescan) return true;
+                return this.scanFolder(handle);
+            }
+
+            async scanFolder(handle) {
+                try {
+                    const files = [];
+                    for await (const [name, entry] of handle.entries()) {
+                        if (entry.kind !== 'file') continue;
+                        if (name.startsWith('.') || name.startsWith('~$') || /^(thumbs\.db|desktop\.ini)$/i.test(name)) continue;
+                        files.push({ name, handle: entry });
+                    }
+                    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+                    if (this.mediaFolder !== handle) return false; // folder changed during scan
+                    this.folderFiles = files;
+                    this.folderUnavailable = false;
+                    this.updateLoopVideoOptions();
+                    this.setFolderStatus(`"${handle.name}" — ${files.length} files`);
+                    this.clearPersistentStatus();
+                    console.log('Media folder scanned:', files.map(f => f.name));
+                    return true;
+                } catch (e) {
+                    console.error('Media folder scan failed:', e);
+                    if (this.mediaFolder === handle) {
+                        this.folderFiles = null;
+                        this.reportFolderUnavailable();
+                    }
+                    return false;
+                }
+            }
+
+            reportFolderUnavailable() {
+                this.folderUnavailable = true;
+                const name = this.mediaFolder ? this.mediaFolder.name : '';
+                this.setFolderStatus(`"${name}" is not available. Reconnect the share, then click Rescan.`, true);
+                this.showStatus(`Media folder "${name}" not available — reconnect the share, then F1 → Rescan`, true);
+            }
+
+            updateLoopVideoOptions() {
+                const list = document.getElementById('loopVideoOptions');
+                list.innerHTML = '';
+                for (const f of this.folderFiles || []) {
+                    if (/\.(mp4|mov|avi|webm|m4v)$/i.test(f.name)) {
+                        const opt = document.createElement('option');
+                        opt.value = f.name;
+                        list.appendChild(opt);
+                    }
+                }
+            }
+
+            /**
+             * True when a filename belongs to slot `number` with one of `extensions`.
+             * The number must not be followed by another digit, so "01" doesn't match "010.png".
+             */
+            matchesSlot(fileName, number, extensions) {
+                const lower = fileName.toLowerCase();
+                if (!lower.startsWith(number)) return false;
+                if (/\d/.test(lower.charAt(number.length))) return false;
+                return extensions.some(ext => lower.endsWith(ext));
+            }
+
+            /**
+             * Open a folder file as a blob: URL. `purpose` 'main' replaces (and frees) the
+             * previous main video/image URL; 'sound' URLs are freed when the sound ends.
+             * Throws if the file vanished or the share disconnected.
+             */
+            async openFolderFile(entry, purpose = 'main') {
+                const file = await entry.handle.getFile();
+                const url = URL.createObjectURL(file);
+                if (purpose === 'main') {
+                    if (this.mainObjectUrl) URL.revokeObjectURL(this.mainObjectUrl);
+                    this.mainObjectUrl = url;
+                }
+                return url;
+            }
+
+            /**
+             * Find a file in the media folder by slot number and extension list.
+             * Re-reads the folder once on a miss (files may have changed since the last scan).
+             */
+            async findFolderFile(number, extensions, purpose = 'main', isRetry = false) {
+                if (!await this.ensureFolderReady(isRetry)) return null;
+                // Respect extension priority order (e.g. .png before .jpg)
+                for (const ext of extensions) {
+                    const match = this.folderFiles.find(f => this.matchesSlot(f.name, number, [ext]));
+                    if (match) return this.openFolderMatch(match, purpose, isRetry,
+                        () => this.findFolderFile(number, extensions, purpose, true));
+                }
+                if (!isRetry) {
+                    console.log(`No ${number}* file in folder; rescanning once...`);
+                    return this.findFolderFile(number, extensions, purpose, true);
+                }
+                return null;
+            }
+
+            async findFolderFileByName(name, purpose = 'main', isRetry = false) {
+                if (!await this.ensureFolderReady(isRetry)) return null;
+                const match = this.folderFiles.find(f => f.name.toLowerCase() === name.toLowerCase());
+                if (match) return this.openFolderMatch(match, purpose, isRetry,
+                    () => this.findFolderFileByName(name, purpose, true));
+                return isRetry ? null : this.findFolderFileByName(name, purpose, true);
+            }
+
+            async openFolderMatch(match, purpose, isRetry, retry) {
+                try {
+                    return { name: match.name, url: await this.openFolderFile(match, purpose) };
+                } catch (e) {
+                    console.warn(`Could not open ${match.name}:`, e);
+                    if (isRetry) {
+                        this.reportFolderUnavailable();
+                        return null;
+                    }
+                    return retry(); // file list may be stale, or the share reconnected
+                }
+            }
+
+            /** "Not found" message, unless the folder itself is unreadable (that message stays). */
+            reportFolderMiss(message) {
+                if (!this.folderUnavailable) this.showStatus(message);
+            }
+
+            /** True when a media source (folder or URL) is configured. */
+            hasMediaSource() {
+                return !!(this.mediaFolder || this.settings.mediaDirectory);
+            }
+
             /**
              * Parse GitHub Release URL to extract owner, repo, and tag
              * Example: https://github.com/user/repo/releases/download/TAG/ -> {owner: 'user', repo: 'repo', tag: 'TAG'}
@@ -852,7 +1192,12 @@
             /**
              * Find a file matching the pattern (e.g., "01*.m4a")
              */
-            async findFileByPattern(number, extensions, isRetry = false) {
+            async findFileByPattern(number, extensions, isRetry = false, purpose = 'main') {
+                // Media folder chosen: match descriptive names from the folder listing
+                if (this.mediaFolder) {
+                    return this.findFolderFile(number, extensions, purpose);
+                }
+
                 // Try GitHub API for flexible naming
                 const files = await this.fetchGitHubReleaseFiles(isRetry);
 
@@ -862,16 +1207,7 @@
 
                     // Search for files matching the pattern
                     for (const ext of extensions) {
-                        const pattern = new RegExp(`^${number}.*\\${ext}$`, 'i');
-                        console.log(`Testing pattern: ${pattern}`);
-
-                        const match = files.find(file => {
-                            const result = pattern.test(file.name);
-                            if (result) {
-                                console.log(`  ✓ Matched: ${file.name}`);
-                            }
-                            return result;
-                        });
+                        const match = files.find(file => this.matchesSlot(file.name, number, [ext]));
 
                         if (match) {
                             console.log(`Found file via GitHub API: ${match.name}`);
@@ -897,8 +1233,8 @@
             }
 
             async tryLoadNumberedSound(number) {
-                if (!this.settings.mediaDirectory) {
-                    this.showStatus('Media directory not configured');
+                if (!this.hasMediaSource()) {
+                    this.showStatus('No media folder chosen (F1 → Choose media folder)');
                     return;
                 }
 
@@ -911,7 +1247,7 @@
                 try {
                     // Try using GitHub API for flexible file discovery
                     console.log('Attempting GitHub API file discovery...');
-                    const foundFile = await this.findFileByPattern(number, audioExtensions);
+                    const foundFile = await this.findFileByPattern(number, audioExtensions, false, 'sound');
 
                     if (this.mediaRequestId !== requestId) return; // Superseded by newer request
 
@@ -928,6 +1264,11 @@
                 }
 
                 if (this.mediaRequestId !== requestId) return;
+
+                if (this.mediaFolder) {
+                    this.reportFolderMiss(`No sound starting with ${number} in media folder`);
+                    return;
+                }
 
                 // Fallback: try common naming patterns (for non-GitHub hosting)
                 console.log('Using fallback pattern matching...');
@@ -964,8 +1305,8 @@
             }
 
             async tryLoadNumberedFile(number) {
-                if (!this.settings.mediaDirectory) {
-                    this.showStatus('Media directory not configured');
+                if (!this.hasMediaSource()) {
+                    this.showStatus('No media folder chosen (F1 → Choose media folder)');
                     return;
                 }
 
@@ -1001,6 +1342,11 @@
                 } catch (error) {
                     console.error('GitHub API discovery failed:', error);
                     console.log('Falling back to pattern matching...');
+                }
+
+                if (this.mediaFolder) {
+                    this.reportFolderMiss(`No image or video ${number} in media folder`);
+                    return;
                 }
 
                 // Fallback: try exact filenames (for non-GitHub hosting)
@@ -1044,8 +1390,8 @@
             }
 
             async tryLoadNumberedImage(number) {
-                if (!this.settings.mediaDirectory) {
-                    this.showStatus('Media directory not configured');
+                if (!this.hasMediaSource()) {
+                    this.showStatus('No media folder chosen (F1 → Choose media folder)');
                     return;
                 }
 
@@ -1077,6 +1423,11 @@
                 }
 
                 if (this.mediaRequestId !== requestId) return;
+
+                if (this.mediaFolder) {
+                    this.reportFolderMiss(`No image starting with ${number} in media folder`);
+                    return;
+                }
 
                 // Fallback: try exact filenames (for non-GitHub hosting)
                 console.log('Using fallback pattern matching...');
@@ -1141,8 +1492,8 @@
             }
 
             async tryLoadNumberedVideo(number) {
-                if (!this.settings.mediaDirectory) {
-                    this.showStatus('Media directory not configured');
+                if (!this.hasMediaSource()) {
+                    this.showStatus('No media folder chosen (F1 → Choose media folder)');
                     return;
                 }
 
@@ -1172,6 +1523,11 @@
                 }
 
                 if (this.mediaRequestId !== requestId) return;
+
+                if (this.mediaFolder) {
+                    this.reportFolderMiss(`No video starting with ${number} in media folder`);
+                    return;
+                }
 
                 // Fallback: try exact filenames (for non-GitHub hosting)
                 console.log('Using fallback pattern matching...');
@@ -1220,6 +1576,7 @@
              */
             async loadVideoSource(videoPath, shouldLoop = false) {
                 console.log('Loading video source:', videoPath);
+                this.mediaStarted = true;
 
                 // Clear any existing source elements
                 while (this.video.firstChild) {
@@ -1384,6 +1741,12 @@
                 this.isLoopVideoActive = true;
                 this.updateQrCodeVisibility();
 
+                // Media folder chosen: load the loop video from it
+                if (this.mediaFolder) {
+                    this.playLoopVideoFromFolder();
+                    return;
+                }
+
                 // Try file path (no more upload support)
                 if (this.settings.mediaDirectory && (this.settings.loopVideoName || this.settings.mediaDirectory.startsWith('http'))) {
                     console.log('Trying file path for loop video');
@@ -1409,7 +1772,7 @@
                             console.log('• Cloudflare R2 (10GB free, unlimited bandwidth)');
                             console.log('• Self-hosted server with CORS enabled');
                             console.log('');
-                            console.log('View guide: https://github.com/etlerd/studiodisplay/blob/main/HOSTING_GUIDE.md');
+                            console.log('View guide: https://gitlab.com/etlerd/studiodisplay/-/blob/main/HOSTING_GUIDE.md');
                             return;
                         }
 
@@ -1486,6 +1849,26 @@
                 }
             }
             
+            async playLoopVideoFromFolder() {
+                const name = (this.settings.loopVideoName || '').trim();
+                if (!name) {
+                    this.showStatus('No loop video set (F1 → Loop Video Filename)');
+                    return;
+                }
+                const requestId = ++this.mediaRequestId;
+                this.showStatus('Loading video...');
+                const found = await this.findFolderFileByName(name, 'main');
+                if (this.mediaRequestId !== requestId) return; // a newer key press won
+                if (!found) {
+                    if (this.folderFiles) this.reportFolderMiss(`Loop video "${name}" not found in media folder`);
+                    return;
+                }
+                this.loadVideoSource(found.url, true).catch(e => {
+                    console.error('Loop video load error:', e);
+                    this.showStatus(`Could not play loop video "${found.name}" - ${e.name}`);
+                });
+            }
+
             playNumberedVideo(number, extension = '.mp4') {
                 console.log(`Playing numbered video ${number}${extension}...`);
 
@@ -1603,6 +1986,7 @@
                 audio.onerror = (e) => {
                     console.error('Sound load error:', e);
                     this.showStatus(`Could not load sound ${displayName}`);
+                    if (url.startsWith('blob:')) URL.revokeObjectURL(url);
                 };
 
                 // Play the sound once loaded
@@ -1623,6 +2007,7 @@
                 audio.onended = () => {
                     console.log('Sound finished playing');
                     audio.src = '';
+                    if (url.startsWith('blob:')) URL.revokeObjectURL(url);
                 };
             }
 
@@ -1740,6 +2125,7 @@
                 };
 
                 // Show image
+                this.mediaStarted = true;
                 this.image.src = src;
                 this.image.style.display = 'block';
                 console.log('Image displayed');
@@ -1968,12 +2354,24 @@
                 this.settingsPanel.style.display = 'none';
             }
             
-            showStatus(message) {
-                this.status.textContent = message;
+            /**
+             * Show a status message. Normal messages clear after 5 s; a persistent
+             * message (e.g. "reconnect the share") stays until cleared and reappears
+             * after any temporary message.
+             */
+            showStatus(message, persistent = false) {
                 console.log('Status:', message);
-                setTimeout(() => {
-                    this.status.textContent = '';
+                if (persistent) this.persistentStatus = message;
+                this.status.textContent = message;
+                clearTimeout(this.statusTimeout);
+                this.statusTimeout = setTimeout(() => {
+                    this.status.textContent = this.persistentStatus;
                 }, 5000);
+            }
+
+            clearPersistentStatus() {
+                if (this.status.textContent === this.persistentStatus) this.status.textContent = '';
+                this.persistentStatus = '';
             }
         }
         
