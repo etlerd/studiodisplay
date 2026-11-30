@@ -1,5 +1,11 @@
 # Video Hosting Migration Guide
 
+> **Most setups don't need this guide.** The app now reads media straight from a folder
+> (F1 → **Choose media folder…**, Chrome or Edge; see the [README](README.md)).
+> This guide applies only to the **Media Base URL** fallback, where files are loaded from a web address
+> and must be named exactly `01.png`, `02.mp4`, … (GitHub Release URLs are the one exception:
+> the app can list those, so descriptive names work there).
+
 ## Why SharePoint/OneDrive Doesn't Work
 
 SharePoint and OneDrive have several critical limitations for embedding videos:
