@@ -168,6 +168,23 @@
             line-height: 1.3;
         }
 
+        .folder-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+
+        #folderStatus {
+            color: #ddd;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        #folderStatus.error {
+            color: #ff6b6b;
+        }
+
         .button-group {
             display: flex;
             gap: 10px;
@@ -340,7 +357,7 @@
             <input type="text" id="htmlPage5" placeholder="F6: https://example.com/page5.html">
             <small>
                 Up to 5 one-off HTML page URLs. Press F2–F6 to display them.<br>
-                Same restriction applies: avoid GitHub Release URLs.
+                The page's server must allow embedding (some sites block it).
             </small>
         </div>
 

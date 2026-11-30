@@ -1,130 +1,81 @@
 # studiodisplay
-A simple in-studio display for showing videos, images, and other media for podcasting co-hosts.
+A simple in-studio display for showing videos, images, sounds and web pages for podcasting co-hosts.
 
-## Important: Video Hosting
-
-**SharePoint/OneDrive URLs are NOT supported** due to CORS restrictions and authentication requirements.
-
-For supported hosting options, see **[HOSTING_GUIDE.md](HOSTING_GUIDE.md)**
-
-**Quick recommendations:**
-- **GitHub Releases** (recommended) - Free, unlimited, easy to use
-- **GitHub raw URLs** - For files under 100MB
-- **Cloudflare R2** - For large files and high bandwidth needs
-- **Self-hosted** - Any web server with CORS enabled
-
-See the [Hosting Guide](HOSTING_GUIDE.md) for detailed setup instructions.
+**Open the app:** GitLab Pages publishes it from `main`; the address is under **Deploy → Pages** in the GitLab project
+(usually https://etlerd.gitlab.io/studiodisplay/).
 
 ## Setup
 
-1. **Upload your videos** to GitHub Releases (see [HOSTING_GUIDE.md](HOSTING_GUIDE.md) for details)
-   - Upload your loop video (e.g., `background.mp4`)
-   - Upload numbered files if needed (e.g., `01.png`, `02.mp4`, etc.)
+Use **Chrome or Edge** (Windows or Mac). Safari and Firefox can't open a media folder.
 
-2. **Open the app** - Go to `https://YOUR_USERNAME.github.io/studiodisplay/podcast_video_player-26.html`
+1. **Connect the media share** so it shows up on the computer:
+   - **Windows:** map the network drive (or open `\\server\share` in File Explorer).
+   - **Mac:** Finder → Go → Connect to Server (⌘K), connect, and tick "Remember this password in my keychain".
+     It then appears under **Locations** in the Finder sidebar.
+2. **Open the app**, press **F1**, click **Choose media folder…** and pick the media folder.
+   The status line shows how many files it found.
+3. **Loop Video Filename:** click the field and pick the loop video from the list
+   (filled in automatically if the folder holds exactly one video without a number).
+4. Click **Save**. Press **;** to start the loop video.
 
-3. **Configure settings** (Press **F1**):
-   - **Video Directory**: Base path ending with `/` (e.g., `https://github.com/user/repo/releases/download/TAG/`)
-   - **Loop Video Filename**: Just the filename (e.g., `background.mp4`)
-   - **Timer Duration**: Default countdown time (e.g., `20:00`)
-   - Click **Save**
+The browser remembers the folder. On later visits it asks once for permission:
+click anywhere or press any key, then allow. In Chrome, choosing **Allow on every visit** removes even that.
 
-4. **Test it**: Press **L** to play loop video, **1-8** for numbered files
+## Naming media files
 
-> **💡 Tip**: Use base path + filename (not full URL) so numbered files work when you press 1-8
+Start each file name with a two-digit number; anything after it is a label for you:
 
-## Media Storage
+| Key | Plays | Example names |
+|---|---|---|
+| **1–9, 0** | Images 01–10 (`.png .jpg .jpeg .gif .webp`) | `01.Taller.png`, `02-announcement.jpg` |
+| **a–z** | Videos 01–26 (`.mp4 .mov .avi .webm`) | `01-intro.mp4`, `02.clip.mov` |
+| **Numpad 1–8** | Sounds 01–08 over current media (`.mp3 .wav .m4a`) | `01-applause.mp3` |
 
-### Where Media is Stored
+Images, videos and sounds are numbered separately: key **1** shows image `01…`, key **a** plays video `01…`.
+`01` never matches `010…`.
 
-Media files (videos and images) are **NOT stored in this repository**. Instead, they are hosted externally on:
-- **GitHub Releases** (recommended - free, unlimited bandwidth)
-- **GitHub raw URLs** (for files under 100MB)
-- **Cloudflare R2** (for large files and high bandwidth needs)
-- **Self-hosted servers** (any web server with CORS enabled)
-- **Local files** (using `file://` URLs)
+**Changing media:** add, rename or remove files in the folder any time, even while the app is open.
+When a key finds nothing, the app re-reads the folder automatically. **F1 → Rescan** forces it.
 
-See [HOSTING_GUIDE.md](HOSTING_GUIDE.md) for detailed setup instructions for each hosting option.
+## Keyboard shortcuts
 
-### Configuration Storage
+- **F1** – Settings
+- **;** – Loop video
+- **1–9, 0** – Images 01–10 · **←/→** – previous/next image
+- **a–z** – Videos 01–26 (returns to the loop when finished)
+- **Numpad 1–8** – Sounds 01–08
+- **Shift+A–Z** – HTML pages 01–26 from the HTML Pages Base URL (default: this project's `html/` folder)
+- **F2–F6** – HTML pages from configured URLs
+- **Space** – Start/pause timer · **'** – Reset timer
+- **F11** – Fullscreen · **Esc** – Exit fullscreen or close settings
 
-Your media configuration (video directory path, loop video filename, timer settings) is saved in your **browser's localStorage**. This means:
-- Settings are saved per-browser and per-device
-- Settings persist across page reloads
-- Each browser/device needs to be configured separately
-- Clearing browser data will reset settings
+## If the media share disconnects
 
-### How to Change/Update Media Files
+The app shows *"Media folder … not available — reconnect the share, then F1 → Rescan"*.
 
-#### Updating Existing Media Files
+- **Windows:** open the mapped drive in File Explorer (enter the password if asked), then **Rescan**.
+- **Mac:** shares drop after sleep, restarts and network changes. If the share is missing from Locations,
+  reconnect it (drag it into Finder **Favorites** once so reconnecting is one click), then **Rescan**.
+  To reconnect at login: System Settings → General → Login Items → **+** → select the connected share.
+- If the share appears twice on a Mac (e.g. `studiodisplay-media` and `studiodisplay-media-1`),
+  eject both, reconnect, then choose the folder again.
 
-1. **Upload new files** to your hosting location (e.g., GitHub Releases)
-   - Use the same filenames to replace old files, OR
-   - Use new filenames and update settings (see below)
+## Fallback: Media Base URL
 
-2. **If using same filenames**: Your app will automatically load the new files on next reload
+With no folder chosen, the app loads media from **Media Base URL** (e.g.
+`https://podcast.uiowa.edu/com/osa/studiodisplay-media/`). A web server can't list its files,
+so numbered files must then be named **exactly** `01.png`, `02.mp4`, … with no labels.
+SharePoint/OneDrive links don't work. See [HOSTING_GUIDE.md](HOSTING_GUIDE.md).
 
-3. **If using new filenames**:
-   - Press **F1** to open settings
-   - Update the **Loop Video Filename** field with the new filename
-   - Click **Save**
+## Settings storage
 
-#### Adding New Numbered Files (1-8)
-
-1. **Name files properly**: `01.png`, `02.mp4`, `03.jpg`, etc.
-   - Supported formats: `.mp4`, `.mov`, `.jpg`, `.png`, `.gif`, `.avi`, `.webm`
-
-2. **Upload to same location** as your loop video (same GitHub Release, same directory, etc.)
-
-3. **No configuration needed**: Press number keys (1-8) to access them instantly
-
-#### Changing Hosting Location
-
-To move your media to a different hosting provider:
-
-1. **Upload files** to new hosting location
-2. Press **F1** to open settings
-3. Update **Video Directory Base Path** with new URL
-4. Update **Loop Video Filename** if needed
-5. Click **Save**
-6. Press **L** to test the loop video
-
-## Keyboard Shortcuts
-
-- **F1** - Open settings
-- **SPACE** - Start/stop timer
-- **R** - Reset timer
-- **L** - Return to loop video
-- **1-8** - Play numbered videos/images (01-08)
-- **F11** - Fullscreen
-- **ESC** - Exit fullscreen or close settings
-
-## Features
-
-- Loop video playback
-- Countdown timer with visual and audio alerts
-- Quick access to numbered media files (videos and images)
-- Fullscreen support
-- Persistent settings (saved in browser)
+Settings live in the browser (localStorage; the folder choice in IndexedDB), so each browser and computer is set up
+separately, and clearing browser data resets them.
 
 ## Troubleshooting
 
-### Videos won't load
-1. **Check hosting provider**: SharePoint/OneDrive/Google Drive/Dropbox are NOT supported (see [HOSTING_GUIDE.md](HOSTING_GUIDE.md))
-2. **Use GitHub Releases**: Recommended - free, unlimited, works perfectly
-3. **Verify URL format**: Should be a direct link, not a sharing/viewer link
-4. **Test the URL**: Paste it in your browser - it should download or play immediately, not open a web page
-
-### Numbered files (1-8 keys) don't work
-1. **Use base path + filename approach**: Don't use full URL in Video Directory
-2. **Correct format**:
-   - Video Directory: `https://github.com/user/repo/releases/download/TAG/` (ends with `/`)
-   - Loop Video Filename: `background.mp4` (just the filename)
-3. **Upload numbered files**: Upload `01.png`, `02.mp4`, etc. to the same location
-
-### Image won't return to loop video
-- This was fixed in recent updates. Make sure you have the latest version from GitHub Pages.
-
-### More help
-- Check the browser console (F12) for detailed error messages
-- See [HOSTING_GUIDE.md](HOSTING_GUIDE.md) for complete setup instructions
+- **"This browser can't open folders"** – use Chrome or Edge.
+- **Key does nothing / "No image starting with 03"** – check the file name starts with `03` and has a supported extension.
+- **Mac: picker can't see the share, or access is refused** – System Settings → Privacy & Security →
+  Files and Folders → Google Chrome (or Microsoft Edge) → turn on **Network Volumes**.
+- More detail: open the browser console (F12, or ⌥⌘I on a Mac).
