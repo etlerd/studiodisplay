@@ -1,8 +1,7 @@
 # studiodisplay
 A simple in-studio display for showing videos, images, sounds and web pages for podcasting co-hosts.
 
-**Open the app:** GitLab Pages publishes it from `main`; the address is under **Deploy → Pages** in the GitLab project
-(usually https://etlerd.gitlab.io/studiodisplay/).
+**Open the app:** https://etlerd.github.io/studiodisplay/podcast_video_player-26.html (GitHub Pages, published from `main`)
 
 ## Setup
 
